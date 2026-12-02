@@ -1,31 +1,24 @@
-FROM rust:1.77.1-buster@sha256:14760dfe76902fed117bb1e7ee75709c34ce03652982225cdfe60c8f95193f94 as builder
+FROM rust:1.100.1-trixie@sha256:a3bc561ec852be20425a44271bb91b77669b42e6a46e6798b3e1d4d7f4666674 AS builder
 
 WORKDIR /build
 
-RUN git clone https://github.com/TeamFlos/phira-mp.git .
+RUN git clone --depth 1 https://github.com/TeamFlos/phira-mp.git .
 
 COPY ./fixed_port.patch /build/
 
-RUN patch -p1 -li fixed_port.patch && \
-    cargo build --release -p phira-mp-server && \
-    ls target/release/
+RUN git apply fixed_port.patch && \
+    cargo build --release --locked -p phira-mp-server && \
+    mkdir -p /out/log && \
+    cp target/release/phira-mp-server /out/
 
-FROM debian:bullseye-slim@sha256:e831d9a884d63734fe3dd9c491ed9a5a3d4c6a6d32c5b14f2067357c49b0b7e1 as libenv
-
-WORKDIR /libenv
-
-RUN ARCH=$([ "$(uname -m)" = "x86_64" ] && echo "x86_64" || echo "aarch64") && \
-    mkdir ${ARCH}-linux-gnu && \
-    cp /lib/${ARCH}-linux-gnu/libgcc_s.so.1 ${ARCH}-linux-gnu && \
-    ls ${ARCH}-linux-gnu
-
-FROM gcr.io/distroless/base-debian11:nonroot@sha256:68b0f492c1eb077f71d384b544456dac4afb282372966917df32b3923f65ad0d
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2
 
 WORKDIR /app
-COPY --from=builder /build/target/release/phira-mp-server /app/
-COPY --from=libenv /libenv/ /lib/
+COPY --from=builder --chown=65532:65532 /out/ /app/
 
 ENV RUST_LOG=info
 ENV PORT=12346
+
+EXPOSE 12346
 
 ENTRYPOINT [ "/app/phira-mp-server" ]

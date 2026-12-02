@@ -9,10 +9,11 @@ on:
       - main
     paths:
       - Dockerfile
-      - entrypoint.sh
+      - fixed_port.patch
   pull_request:
     paths:
       - Dockerfile
+      - fixed_port.patch
 
 concurrency: 
   group: ${{ github.workflow }}-${{ github.ref }}
